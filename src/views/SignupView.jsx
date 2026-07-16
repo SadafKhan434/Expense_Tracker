@@ -1,6 +1,9 @@
+
+
 import React, { useState } from 'react';
-import { initializeApp } from 'firebase/app';
+
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../firebaseConfig'; 
 
 import InputField from '../components/InputField';
 import FormError from '../components/FormError';
@@ -17,8 +20,7 @@ const firebaseConfig = {
 
 
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+
 
 const SignupView = () => {
   const [email, setEmail] = useState('');
