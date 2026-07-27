@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { updateProfile } from 'firebase/auth';
 import { auth } from '../firebaseConfig';
 
@@ -12,6 +12,42 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  
+  useEffect(() => {
+    const fetchProfileData = async () => {
+      if (!auth.currentUser) return;
+
+      try {
+        setLoading(true);
+        const idToken = await auth.currentUser.getIdToken();
+        const uid = auth.currentUser.uid;
+        
+        const response = await fetch(
+          `https://firebaseio.com{uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to load profile from database.');
+        }
+
+        const data = await response.json();
+
+        
+        if (data) {
+          if (data.displayName) setFullName(data.displayName);
+          if (data.photoURL) setProfileUrl(data.photoURL);
+        }
+      } catch (err) {
+        console.error("Error fetching data on refresh:", err);
+        setError("Could not load your saved profile data.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfileData();
+  }, []);
+
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
     setError('');
@@ -23,12 +59,31 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
 
     try {
       setLoading(true);
+      const idToken = await auth.currentUser.getIdToken();
+      const uid = auth.currentUser.uid;
       
       
       await updateProfile(auth.currentUser, {
         displayName: fullName.trim(),
         photoURL: profileUrl.trim()
       });
+
+      
+      const response = await fetch(
+        `https://firebaseio.com{uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            displayName: fullName.trim(),
+            photoURL: profileUrl.trim()
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to update remote profile database endpoint.');
+      }
 
       alert("Profile data saved successfully!");
       onUpdateSuccess(); 

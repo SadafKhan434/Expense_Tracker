@@ -14,11 +14,38 @@ const App = () => {
   const [isProfileComplete, setIsProfileComplete] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
         
-        setIsProfileComplete(!!currentUser.displayName && !!currentUser.photoURL);
+        try {
+          
+          const idToken = await currentUser.getIdToken();
+          
+        
+          const response = await fetch(
+            `https://firebaseio.com{currentUser.uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`
+            
+
+          );
+          
+          if (response.ok) {
+            const data = await response.json();
+            
+            
+            if (data && data.displayName && data.photoURL) {
+              setIsProfileComplete(true);
+            } else {
+              setIsProfileComplete(false);
+            }
+          } else {
+            setIsProfileComplete(!!currentUser.displayName && !!currentUser.photoURL);
+          }
+        } catch (error) {
+          console.error("Error confirming profile state on refresh:", error);
+          setIsProfileComplete(!!currentUser.displayName && !!currentUser.photoURL);
+        }
+
         setCurrentView('dashboard');
       } else {
         setUser(null);
@@ -29,9 +56,23 @@ const App = () => {
     return () => unsubscribe();
   }, []);
 
-  const handleRefreshProfile = () => {
+  const handleRefreshProfile = async () => {
     if (auth.currentUser) {
-      setIsProfileComplete(!!auth.currentUser.displayName && !!auth.currentUser.photoURL);
+      try {
+        const idToken = await auth.currentUser.getIdToken();
+        const response = await fetch(
+          `https://firebaseio.com{auth.currentUser.uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`
+        );
+        const data = await response.json();
+        
+        if (data && data.displayName && data.photoURL) {
+          setIsProfileComplete(true);
+        } else {
+          setIsProfileComplete(!!auth.currentUser.displayName && !!auth.currentUser.photoURL);
+        }
+      } catch (e) {
+        setIsProfileComplete(!!auth.currentUser.displayName && !!auth.currentUser.photoURL);
+      }
     }
     setCurrentView('dashboard');
   };
