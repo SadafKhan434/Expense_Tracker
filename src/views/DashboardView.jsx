@@ -1,49 +1,68 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { auth } from '../firebaseConfig';
 
-const DashboardView = ({ onLogout, isProfileComplete, onCompleteProfileClick }) => {
-  return (
-    <div style={{ fontFamily: 'sans-serif' }}>
-      
-      
-      {!isProfileComplete && (
-        <div style={{
-          backgroundColor: '#fff3cd',
-          color: '#856404',
-          padding: '12px 20px',
-          borderBottom: '1px solid #ffeeba',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          fontSize: '14px'
-        }}>
-          <span><strong>Your profile is incomplete.</strong> Please fill out your details to activate your account features.</span>
-          <button 
-            onClick={onCompleteProfileClick}
-            style={{
-              backgroundColor: '#ffc107',
-              color: '#212529',
-              border: 'none',
-              padding: '6px 12px',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              fontWeight: 'bold'
-            }}
-          >
-            Complete Profile
-          </button>
-        </div>
-      )}
+const DashboardView = ({ onLogout }) => {
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleVerifyEmail = async () => {
+    setLoading(true);
+    setMessage('');
 
     
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '60px' }}>
-        <h1 style={{ color: '#333' }}>Welcome to Expense Tracker</h1>
+    const idToken = await auth.currentUser.getIdToken();
+    
+    
+    const API_KEY = auth.config.apiKey;
+    const url = https//identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key="AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X";
+
+
+    try {
+      
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestType: "VERIFY_EMAIL",
+          idToken: idToken
+        })
+      });
+
+      
+      if (response.ok) {
+        setMessage('Check your email , you might have recieved a verification link . Click on it to verify.');
+      } else {
+        setMessage('Failed to send link. Please try again later.');
+      }
+    } catch (err) {
+      setMessage('An error occurred.');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div style={{ padding: '20px', fontFamily: 'sans-serif', textAlign: 'center' }}>
+      <h1>Welcome to Expense Tracker</h1>
+
+      
+      <div style={{ margin: '20px 0', padding: '15px', border: '1px solid #ccc', borderRadius: '5px' }}>
+        <p>Is your Email Id verified?</p>
+        
         <button 
-          onClick={onLogout} 
-          style={{ background: '#dc3545', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', marginTop: '20px' }}
+          onClick={handleVerifyEmail} 
+          disabled={loading}
+          style={{ padding: '10px 20px', backgroundColor: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
         >
-          Logout
+          {loading ? 'Sending...' : 'Verify Email id'}
         </button>
+
+        
+        {message && <p style={{ marginTop: '15px', fontWeight: 'bold', color: 'blue' }}>{message}</p>}
       </div>
+
+      <button onClick={onLogout} style={{ background: '#dc3545', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '4px', cursor: 'pointer' }}>
+        Logout
+      </button>
     </div>
   );
 };
