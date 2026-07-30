@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../firebaseConfig'; 
 
-
 import InputField from '../components/InputField';
 import SubmitButton from '../components/SubmitButton';
 import FormError from '../components/FormError';
@@ -19,18 +18,11 @@ const LoginView = ({ toggleView, onLoginSuccess }) => {
     setError('');
 
     try {
-      
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const token = await userCredential.user.getIdToken();
-      
-      
       localStorage.setItem('token', token);
-      
-      
       onLoginSuccess();
     } catch (err) {
-      
-      alert("Login Failed: " + (err.message || "Invalid email or password."));
       setError(err.message || "Invalid credentials. Please try again.");
     } finally {
       setLoading(false);
@@ -64,6 +56,16 @@ const LoginView = ({ toggleView, onLoginSuccess }) => {
           placeholder="Enter password" 
         />
 
+        
+        <div style={{ textAlign: 'right', marginBottom: '15px' }}>
+          <span 
+            onClick={() => toggleView('forgotPassword')} 
+            style={{ color: '#007BFF', cursor: 'pointer', fontSize: '13px', fontWeight: '500' }}
+          >
+            Forgot Password?
+          </span>
+        </div>
+
         <SubmitButton 
           isLoading={loading} 
           isDisabled={isButtonDisabled} 
@@ -83,12 +85,3 @@ const LoginView = ({ toggleView, onLoginSuccess }) => {
 };
 
 export default LoginView;
-
-          
-
-
-
-
-
-
-

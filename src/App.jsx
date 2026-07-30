@@ -4,6 +4,7 @@ import { auth } from './firebaseConfig';
 
 import LoginView from './views/LoginView';
 import SignupView from './views/SignupView';
+import ForgotPasswordView from './components/ForgetPasswordView'; 
 import DashboardView from './views/DashboardView';
 import ProfileCompletionView from './components/ProfileCompletionView';
 
@@ -13,26 +14,24 @@ const App = () => {
   const [currentView, setCurrentView] = useState('login'); 
   const [isProfileComplete, setIsProfileComplete] = useState(false);
 
+  
+  const FIREBASE_DB_URL = "https://firebaseio.com";
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
         
         try {
-          
           const idToken = await currentUser.getIdToken();
           
-        
+          
           const response = await fetch(
-            `https://firebaseio.com{currentUser.uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`
-            
-
+            `${FIREBASE_DB_URL}/users/${currentUser.uid}.json?auth=${idToken}`
           );
           
           if (response.ok) {
             const data = await response.json();
-            
-            
             if (data && data.displayName && data.photoURL) {
               setIsProfileComplete(true);
             } else {
@@ -49,19 +48,22 @@ const App = () => {
         setCurrentView('dashboard');
       } else {
         setUser(null);
-        setCurrentView('login');
+        
+        if (currentView !== 'forgotPassword' && currentView !== 'signup') {
+          setCurrentView('login');
+        }
       }
       setLoading(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [currentView]);
 
   const handleRefreshProfile = async () => {
     if (auth.currentUser) {
       try {
         const idToken = await auth.currentUser.getIdToken();
         const response = await fetch(
-          `https://firebaseio.com{auth.currentUser.uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`
+          `${FIREBASE_DB_URL}/users/${auth.currentUser.uid}.json?auth=${idToken}`
         );
         const data = await response.json();
         
@@ -87,6 +89,8 @@ const App = () => {
         <>
           {currentView === 'login' && <LoginView toggleView={setCurrentView} onLoginSuccess={() => {}} />}
           {currentView === 'signup' && <SignupView toggleView={setCurrentView} />}
+          
+          {currentView === 'forgotPassword' && <ForgotPasswordView toggleView={setCurrentView} />}
         </>
       ) : (
         <>
