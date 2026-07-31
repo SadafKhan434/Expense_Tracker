@@ -15,7 +15,7 @@ const App = () => {
   const [isProfileComplete, setIsProfileComplete] = useState(false);
 
   
-  const FIREBASE_DB_URL = "https://firebaseio.com";
+  const FIREBASE_DB_URL = "https://expensetracker-ebac4-default-rtdb.firebaseio.com/"
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {

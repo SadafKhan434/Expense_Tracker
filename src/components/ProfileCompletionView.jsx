@@ -13,6 +13,8 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
   const [loading, setLoading] = useState(false);
 
   
+  const DATABASE_BASE_URL = "https://expensetracker-ebac4-default-rtdb.firebaseio.com/";
+
   useEffect(() => {
     const fetchProfileData = async () => {
       if (!auth.currentUser) return;
@@ -22,8 +24,9 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
         const idToken = await auth.currentUser.getIdToken();
         const uid = auth.currentUser.uid;
         
+        
         const response = await fetch(
-          `https://firebaseio.com{uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`
+          `${DATABASE_BASE_URL}/users/${uid}.json?auth=${idToken}`
         );
 
         if (!response.ok) {
@@ -32,7 +35,6 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
 
         const data = await response.json();
 
-        
         if (data) {
           if (data.displayName) setFullName(data.displayName);
           if (data.photoURL) setProfileUrl(data.photoURL);
@@ -68,9 +70,9 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
         photoURL: profileUrl.trim()
       });
 
-      
+  
       const response = await fetch(
-        `https://firebaseio.com{uid}.json?auth=AIzaSyCbIQIMC1ofR4zskI4qdRDwir8X-r_PfKw`,
+        `${DATABASE_BASE_URL}/users/${uid}.json?auth=${idToken}`,
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -102,8 +104,8 @@ const ProfileCompletionView = ({ onUpdateSuccess, onCancel }) => {
         
         <FormError message={error} />
 
-        <InputField label="Full Name" id="fullName" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter your full name" />
-        <InputField label="Profile Photo URL" id="profileUrl" type="url" value={profileUrl} onChange={(e) => setProfileUrl(e.target.value)} placeholder="https://example.com" />
+        <InputField label="Full Name" id="fullName" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter your full name" required={true} />
+        <InputField label="Profile Photo URL" id="profileUrl" type="url" value={profileUrl} onChange={(e) => setProfileUrl(e.target.value)} placeholder="https://example.com" required={true} />
 
         <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
           <SubmitButton isLoading={loading} isDisabled={loading} text="Update" loadingText="Updating..." />
