@@ -20,40 +20,47 @@ const DashboardView = ({ onLogout, isProfileComplete, onCompleteProfileClick }) 
   const [expenses, setExpenses] = useState([]);
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  
+  const [editingId, setEditingId] = useState(null);
 
   const DB_URL = "https://expensetracker-ebac4-default-rtdb.firebaseio.com/";
 
-  useEffect(() => {
-    const fetchExpenses = async () => {
-      if (!auth.currentUser) return;
-      try {
-        const token = await auth.currentUser.getIdToken();
-        const uid = auth.currentUser.uid;
-        
-        const response = await fetch(`${DB_URL}/users/${uid}/expenses.json?auth=${token}`);
-        const data = await response.json();
-        
-        if (data) {
-          const loadedExpenses = Object.keys(data).map(key => ({
-            id: key,
-            ...data[key]
-          }));
-          setExpenses(loadedExpenses.reverse());
-        }
-      } catch (err) {
-        console.error("Error fetching data:", err);
+  
+  const fetchExpenses = async () => {
+    if (!auth.currentUser) return;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const uid = auth.currentUser.uid;
+      
+      const response = await fetch(`${DB_URL}/users/${uid}/expenses.json?auth=${token}`);
+      const data = await response.json();
+      
+      if (data) {
+        const loadedExpenses = Object.keys(data).map(key => ({
+          id: key,
+          ...data[key]
+        }));
+        setExpenses(loadedExpenses.reverse());
+      } else {
+        setExpenses([]);
       }
-    };
+    } catch (err) {
+      console.error("Error fetching data:", err);
+    }
+  };
 
+  useEffect(() => {
     fetchExpenses();
   }, []);
 
+  
   const handleAddExpense = async (e) => {
     e.preventDefault();
     setFormError('');
     setLoading(true);
 
-    const newExpense = {
+    const expensePayload = {
       money: parseFloat(money).toFixed(2),
       description: description.trim(),
       category: category
@@ -63,28 +70,77 @@ const DashboardView = ({ onLogout, isProfileComplete, onCompleteProfileClick }) 
       const token = await auth.currentUser.getIdToken();
       const uid = auth.currentUser.uid;
 
-      const response = await fetch(`${DB_URL}/users/${uid}/expenses.json?auth=${token}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newExpense)
-      });
+      if (editingId) {
+        
+        const response = await fetch(`${DB_URL}/users/${uid}/expenses/${editingId}.json?auth=${token}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(expensePayload)
+        });
 
-      if (!response.ok) throw new Error('Could not connect to database.');
+        if (!response.ok) throw new Error('Could not update application data.');
+        
+        setEditingId(null);
+      } else {
+        
+        const response = await fetch(`${DB_URL}/users/${uid}/expenses.json?auth=${token}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(expensePayload)
+        });
 
-      const data = await response.json();
-      setExpenses([{ id: data.name, ...newExpense }, ...expenses]);
+        if (!response.ok) throw new Error('Could not connect to database.');
+      }
 
       setMoney('');
       setDescription('');
       setCategory('');
+      fetchExpenses(); 
     } catch (err) {
-      setFormError(err.message || 'Failed to save transaction.');
+      setFormError(err.message || 'Failed to sync transaction changes.');
     } finally {
       setLoading(false);
     }
   };
 
   
+  const startEdit = (item) => {
+    setEditingId(item.id);
+    setMoney(item.money);
+    setDescription(item.description);
+    setCategory(item.category);
+  };
+
+  
+  const clearEditMode = () => {
+    setEditingId(null);
+    setMoney('');
+    setDescription('');
+    setCategory('');
+  };
+
+  
+  const deleteExpense = async (expenseId) => {
+    setFormError('');
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const uid = auth.currentUser.uid;
+
+      const response = await fetch(`${DB_URL}/users/${uid}/expenses/${expenseId}.json?auth=${token}`, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) throw new Error('Could not remove records from backend.');
+
+      
+      console.log("Expense successfuly deleted");
+      
+      fetchExpenses();
+    } catch (err) {
+      setFormError(err.message || 'Error processing deletion.');
+    }
+  };
+
   const getBadgeStyle = (catName) => {
     const colors = CATEGORY_COLORS[catName] || CATEGORY_COLORS.Default;
     return {
@@ -113,7 +169,9 @@ const DashboardView = ({ onLogout, isProfileComplete, onCompleteProfileClick }) 
 
         <div style={styles.mainContent}>
           <div style={styles.card}>
-            <h3 style={{ marginTop: 0 }}>Add New Expense</h3>
+            <h3 style={{ marginTop: 0 }}>
+              {editingId ? '✏️ Edit Expense' : 'Add New Expense'}
+            </h3>
             
             <FormError message={formError} />
 
@@ -161,7 +219,22 @@ const DashboardView = ({ onLogout, isProfileComplete, onCompleteProfileClick }) 
                 </select>
               </div>
 
-              <SubmitButton isLoading={loading} isDisabled={!money || !description || !category} text="Save Expense" />
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <SubmitButton 
+                  isLoading={loading} 
+                  isDisabled={!money || !description || !category} 
+                  text={editingId ? "Submit" : "Save Expense"} 
+                />
+                {editingId && (
+                  <button 
+                    type="button" 
+                    onClick={clearEditMode} 
+                    style={styles.cancelBtn}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
           </div>
 
@@ -173,18 +246,39 @@ const DashboardView = ({ onLogout, isProfileComplete, onCompleteProfileClick }) 
               <div style={styles.list}>
                 {expenses.map((item) => (
                   <div key={item.id} style={styles.listItem}>
-                    <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <span style={styles.itemTitle}>{item.description}</span>
-                      
                       <span style={getBadgeStyle(item.category)}>{item.category}</span>
                     </div>
                   
-                    <span style={{
-                      ...styles.itemAmount,
-                      color: item.category === 'Salary' ? '#137333' : '#c5221f'
-                    }}>
-                      {item.category === 'Salary' ? '+' : '-'} ₹{item.money}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                      <span style={{
+                        ...styles.itemAmount,
+                        color: item.category === 'Salary' ? '#137333' : '#c5221f'
+                      }}>
+                        {item.category === 'Salary' ? '+' : '-'} ₹{item.money}
+                      </span>
+                      
+                      
+                      <div style={{ display: 'flex', gap: '12px' }}>
+                        <button 
+                          type="button"
+                          onClick={() => startEdit(item)}
+                          style={styles.editRowBtn}
+                          title="Edit transaction"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteExpense(item.id)}
+                          style={styles.deleteRowBtn}
+                          title="Delete transaction"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -207,13 +301,15 @@ const styles = {
   alertCard: { backgroundColor: '#fff3cd', color: '#856404', padding: '15px', borderRadius: '6px', border: '1px solid #ffeeba' },
   actionLink: { backgroundColor: '#856404', color: '#fff', border: 'none', padding: '5px 10px', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' },
   label: { display: 'block', marginBottom: '5px', fontWeight: '600', fontSize: '14px', color: '#444' },
-  select: { width: '100%', padding: '10px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', backgroundColor: '#fff', outline: 'none', cursor: 'pointer' },
-  list: { display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '350px', overflowY: 'auto' },
-  listItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 10px', borderBottom: '1px solid #f1f3f5' },
-  itemTitle: { display: 'block', fontSize: '15px', fontWeight: '500', color: '#333' },
-  itemBadge: { fontSize: '12px', padding: '4px 8px', borderRadius: '4px', marginTop: '6px', display: 'inline-block', fontWeight: '600' },
-  itemAmount: { fontWeight: 'bold', fontSize: '16px' }
+  select: { width: '100%', padding: '10px', border: '1px solid #ccc', borderRadius: '4px', boxSizing: 'border-box', fontSize: '14px', backgroundColor: '#fff' },
+  list: { display: 'flex', flexDirection: 'column', gap: '10px' },
+  listItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 15px', backgroundColor: '#fdfdfd', border: '1px solid #eaeaea', borderRadius: '6px' },
+  itemTitle: { fontWeight: '500', color: '#333' },
+  itemAmount: { fontWeight: 'bold', fontSize: '15px' },
+  itemBadge: { fontSize: '12px', padding: '3px 8px', borderRadius: '12px', fontWeight: 'bold' },
+  cancelBtn: { padding: '10px 15px', border: '1px solid #ccc', background: '#fff', color: '#333', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' },
+  editRowBtn: { border: 'none', background: 'none', color: '#007bff', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', padding: 0 },
+  deleteRowBtn: { border: 'none', background: 'none', color: '#dc3545', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', padding: 0 }
 };
 
 export default DashboardView;
-
